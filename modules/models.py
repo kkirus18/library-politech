@@ -1,13 +1,12 @@
 class Textbook:
     """Класс предметной сущности — учебник."""
-    def __init__(self, title: str, inv_num: str, category: str, date: str, location: str, id: int = None):
+    def __init__(self, title: str, number: str, category: str, date_received: str, building: str, id: int = None):
         self.id = id
         self.title = title
-        self.inv_num = inv_num
+        self.number = number
         self.category = category
-        self.date = date
-        self.location = location
+        self.date_received = date_received
+        self.building = building
 
     def __str__(self):
-        # Этот метод отвечает за то, как книга выглядит при выводе через print(book)
-        return f"[{self.id}] {self.title} | Номер: {self.inv_num} | Категория: {self.category} | Дата: {self.date} | Место: {self.location}"
+        return f"[{self.id}] {self.title} | Номер: {self.number} | Категория: {self.category} | Дата: {self.date_received} | Корпус: {self.building}"
