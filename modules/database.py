@@ -1,54 +1,133 @@
 import os
 import psycopg2
+from dotenv import load_dotenv
 from modules.models import Textbook
+
+load_dotenv()
+
 
 class DatabaseManager:
     def __init__(self):
         self.connection = None
 
     def connect(self) -> bool:
+        """Устанавливает соединение с БД (требуется в main.py)."""
         try:
-            # Берем данные из переменных окружения (файл .env)
             self.connection = psycopg2.connect(
-                dbname=os.getenv("DB_NAME", "library"),
-                user=os.getenv("DB_USER", "postgres"),
-                password=os.getenv("DB_PASSWORD", "postgres"),
                 host=os.getenv("DB_HOST", "localhost"),
+                database=os.getenv("DB_NAME", "polytech_library"),
+                user=os.getenv("DB_USER", "postgres"),
+                password=os.getenv("DB_PASSWORD"),
                 port=os.getenv("DB_PORT", "5432")
             )
             return True
-        except Exception as e:
+        except psycopg2.Error as e:
             print(f"Ошибка подключения: {e}")
             return False
 
-    def add_textbook(self, textbook: Textbook) -> bool:
+    def add_textbook(self, book: Textbook) -> bool:
+        """Добавление учебника."""
         try:
-            with self.connection.cursor() as cur:
-                cur.execute(
+            with self.connection.cursor() as cursor:
+                cursor.execute(
                     """
                     INSERT INTO textbooks (title, inv_num, category, date, location)
                     VALUES (%s, %s, %s, %s, %s)
                     """,
-                    (textbook.title, textbook.inv_num, textbook.category, textbook.date, textbook.location)
+                    (book.title, book.inv_num, book.category, book.date, book.location)
                 )
             self.connection.commit()
             return True
         except psycopg2.errors.UniqueViolation:
             self.connection.rollback()
-            print("Ошибка: Учебник с таким инвентарным номером уже существует!")
+            print("Ошибка: Учебник с таким номером уже существует!")
             return False
-        except Exception as e:
+        except psycopg2.Error as error:
             self.connection.rollback()
-            print(f"Ошибка БД: {e}")
+            print(f"Ошибка добавления: {error}")
             return False
 
     def get_all_textbooks(self) -> list:
+        """Получение всех учебников."""
         try:
-            with self.connection.cursor() as cur:
-                cur.execute("SELECT id, title, inv_num, category, date, location FROM textbooks ORDER BY id")
-                rows = cur.fetchall()
-                # Превращаем строки из БД в объекты класса Textbook
-                return [Textbook(row[1], row[2], row[3], str(row[4]), row[5], row[0]) for row in rows]
-        except Exception as e:
-            print(f"Ошибка при получении данных: {e}")
+            with self.connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT id, title, inv_num, category, date, location
+                    FROM textbooks
+                    ORDER BY id
+                    """
+                )
+                rows = cursor.fetchall()
+                return [Textbook(r[1], r[2], r[3], str(r[4]), r[5], r[0]) for r in rows]
+        except psycopg2.Error as error:
+            print(f"Ошибка получения каталога: {error}")
             return []
+
+    def search_textbooks(self, search_type: str, search_value: str) -> list:
+        """Поиск по названию, номеру или категории."""
+        columns = {
+            "название": "title",
+            "номер": "inv_num",
+            "категория": "category"
+        }
+        search_type = search_type.strip().lower()
+
+        if search_type not in columns:
+            return []
+
+        try:
+            with self.connection.cursor() as cursor:
+                cursor.execute(
+                    f"""
+                    SELECT id, title, inv_num, category, date, location
+                    FROM textbooks
+                    WHERE {columns[search_type]} ILIKE %s
+                    ORDER BY id
+                    """,
+                    (f"%{search_value}%",)
+                )
+                rows = cursor.fetchall()
+                return [Textbook(r[1], r[2], r[3], str(r[4]), r[5], r[0]) for r in rows]
+        except psycopg2.Error as error:
+            print(f"Ошибка поиска: {error}")
+            return []
+
+    def update_textbook_location(self, inv_num: str, new_location: str) -> bool:
+        """Изменение местоположения."""
+        try:
+            with self.connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    UPDATE textbooks
+                    SET location = %s
+                    WHERE inv_num = %s
+                    """,
+                    (new_location, inv_num)
+                )
+                updated = cursor.rowcount > 0
+            self.connection.commit()
+            return updated
+        except psycopg2.Error as error:
+            self.connection.rollback()
+            print(f"Ошибка изменения: {error}")
+            return False
+
+    def delete_textbook(self, inv_num: str) -> bool:
+        """Удаление учебника по номеру."""
+        try:
+            with self.connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    DELETE FROM textbooks
+                    WHERE inv_num = %s
+                    """,
+                    (inv_num,)
+                )
+                deleted = cursor.rowcount > 0
+            self.connection.commit()
+            return deleted
+        except psycopg2.Error as error:
+            self.connection.rollback()
+            print(f"Ошибка удаления: {error}")
+            return False
