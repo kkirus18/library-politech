@@ -1,4 +1,3 @@
-
 import os
 import psycopg2
 from dotenv import load_dotenv
@@ -30,23 +29,16 @@ class DatabaseManager:
             with self.connection.cursor() as cursor:
                 cursor.execute(
                     """
-                    INSERT INTO textbooks
-                    (title, inv_num, category, date, location)
+                    INSERT INTO books (title, number, category, date_received, building)
                     VALUES (%s, %s, %s, %s, %s)
                     """,
-                    (
-                        book.title,
-                        book.inv_num,
-                        book.category,
-                        book.date,
-                        book.location
-                    )
+                    (book.title, book.number, book.category, book.date_received, book.building)
                 )
             self.connection.commit()
             return True
         except psycopg2.errors.UniqueViolation:
             self.connection.rollback()
-            print("Ошибка: Учебник с таким инвентарным номером уже существует!")
+            print("Ошибка: Учебник с таким номером уже существует!")
             return False
         except psycopg2.Error as error:
             self.connection.rollback()
@@ -58,16 +50,12 @@ class DatabaseManager:
             with self.connection.cursor() as cursor:
                 cursor.execute(
                     """
-                    SELECT id, title, inv_num, category, date, location
-                    FROM textbooks
-                    ORDER BY id
+                    SELECT id, title, number, category, date_received, building
+                    FROM books ORDER BY id
                     """
                 )
                 rows = cursor.fetchall()
-                return [
-                    Textbook(r[1], r[2], r[3], str(r[4]), r[5], r[0])
-                    for r in rows
-                ]
+                return [Textbook(r[1], r[2], r[3], str(r[4]), r[5], r[0]) for r in rows]
         except psycopg2.Error as error:
             print(f"Ошибка получения каталога: {error}")
             return []
@@ -75,10 +63,9 @@ class DatabaseManager:
     def search_textbooks(self, search_type: str, search_value: str) -> list:
         columns = {
             "название": "title",
-            "номер": "inv_num",
+            "номер": "number",
             "категория": "category"
         }
-
         search_type = search_type.strip().lower()
 
         if search_type not in columns:
@@ -88,32 +75,29 @@ class DatabaseManager:
             with self.connection.cursor() as cursor:
                 cursor.execute(
                     f"""
-                    SELECT id, title, inv_num, category, date, location
-                    FROM textbooks
+                    SELECT id, title, number, category, date_received, building
+                    FROM books
                     WHERE {columns[search_type]} ILIKE %s
                     ORDER BY id
                     """,
                     (f"%{search_value}%",)
                 )
                 rows = cursor.fetchall()
-                return [
-                    Textbook(r[1], r[2], r[3], str(r[4]), r[5], r[0])
-                    for r in rows
-                ]
+                return [Textbook(r[1], r[2], r[3], str(r[4]), r[5], r[0]) for r in rows]
         except psycopg2.Error as error:
             print(f"Ошибка поиска: {error}")
             return []
 
-    def update_textbook_location(self, inv_num: str, new_location: str) -> bool:
+    def update_textbook_location(self, number: str, new_building: str) -> bool:
         try:
             with self.connection.cursor() as cursor:
                 cursor.execute(
                     """
-                    UPDATE textbooks
-                    SET location = %s
-                    WHERE inv_num = %s
+                    UPDATE books
+                    SET building = %s
+                    WHERE number = %s
                     """,
-                    (new_location, inv_num)
+                    (new_building, number)
                 )
                 updated = cursor.rowcount > 0
             self.connection.commit()
@@ -123,15 +107,15 @@ class DatabaseManager:
             print(f"Ошибка изменения: {error}")
             return False
 
-    def delete_textbook(self, inv_num: str) -> bool:
+    def delete_textbook(self, number: str) -> bool:
         try:
             with self.connection.cursor() as cursor:
                 cursor.execute(
                     """
-                    DELETE FROM textbooks
-                    WHERE inv_num = %s
+                    DELETE FROM books
+                    WHERE number = %s
                     """,
-                    (inv_num,)
+                    (number,)
                 )
                 deleted = cursor.rowcount > 0
             self.connection.commit()
@@ -140,3 +124,34 @@ class DatabaseManager:
             self.connection.rollback()
             print(f"Ошибка удаления: {error}")
             return False
+
+    # --- НОВЫЕ МЕТОДЫ ДЛЯ ОТЧЕТОВ ---
+    def report_by_category(self) -> list:
+        """Отчёт: сколько учебников в каждой категории."""
+        try:
+            with self.connection.cursor() as cursor:
+                cursor.execute("""
+                    SELECT category, COUNT(*) 
+                    FROM books 
+                    GROUP BY category 
+                    ORDER BY COUNT(*) DESC
+                """)
+                return cursor.fetchall()
+        except psycopg2.Error as error:
+            print(f"Ошибка отчета по категориям: {error}")
+            return []
+
+    def report_by_building(self) -> list:
+        """Отчёт: сколько учебников в каждом корпусе."""
+        try:
+            with self.connection.cursor() as cursor:
+                cursor.execute("""
+                    SELECT building, COUNT(*) 
+                    FROM books 
+                    GROUP BY building 
+                    ORDER BY building
+                """)
+                return cursor.fetchall()
+        except psycopg2.Error as error:
+            print(f"Ошибка отчета по корпусам: {error}")
+            return []

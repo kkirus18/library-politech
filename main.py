@@ -1,17 +1,15 @@
-
 import sys
 from dotenv import load_dotenv
 from modules.database import DatabaseManager
 from modules.service import LibraryService
 from modules.menu_ui import MenuUI
 
-
 def main():
     load_dotenv()
 
     db = DatabaseManager()
     if not db.connect():
-        print("Не удалось подключиться к базе данных.")
+        print("КРИТИЧЕСКАЯ ОШИБКА: Не удалось подключиться к БД.")
         sys.exit(1)
 
     service = LibraryService(db)
@@ -23,20 +21,16 @@ def main():
         if choice == "1":
             print("\n--- ДОБАВЛЕНИЕ УЧЕБНИКА ---")
             title = input("Название: ").strip()
-            inv_num = input("Инвентарный номер: ").strip()
+            number = input("Инвентарный номер: ").strip()
             category = input("Категория: ").strip()
-            date = input("Дата поступления (ГГГГ-ММ-ДД): ").strip()
-            location = input("Место хранения: ").strip()
-
-            success, message = service.add_textbook(
-                title, inv_num, category, date, location
-            )
-            print(message)
+            date_received = input("Дата поступления (ГГГГ-ММ-ДД): ").strip()
+            building = input("Корпус: ").strip()
+            success, message = service.add_textbook(title, number, category, date_received, building)
+            print(f"\n{message}")
 
         elif choice == "2":
             print("\n--- КАТАЛОГ УЧЕБНИКОВ ---")
             books = service.get_all_textbooks()
-
             if not books:
                 print("Каталог пуст.")
             else:
@@ -44,47 +38,58 @@ def main():
                     print(book)
 
         elif choice == "3":
-            print("\n--- ПОИСК УЧЕБНИКА ---")
-            print("Искать по: название, номер, категория")
-            search_type = input("Тип поиска: ").strip()
-            search_value = input("Что ищем: ").strip()
-
-            books = service.search_textbooks(
-                search_type, search_value
-            )
-
+            print("\n--- ПОИСК ---")
+            search_type = input("Искать по (название/номер/категория): ").strip().lower()
+            search_value = input("Введите значение: ").strip()
+            books = service.search_textbooks(search_type, search_value)
             if not books:
-                print("Учебники не найдены.")
+                print("Ничего не найдено.")
             else:
                 for book in books:
                     print(book)
 
         elif choice == "4":
-            print("\n--- ИЗМЕНЕНИЕ МЕСТА ХРАНЕНИЯ ---")
-            inv_num = input("Инвентарный номер: ").strip()
-            new_location = input("Новое место хранения: ").strip()
-
-            success, message = service.update_location(
-                inv_num, new_location
-            )
-            print(message)
+            print("\n--- ИЗМЕНЕНИЕ КОРПУСА ---")
+            number = input("Инвентарный номер учебника: ").strip()
+            new_building = input("Новый корпус: ").strip()
+            success, message = service.update_location(number, new_building)
+            print(f"\n{message}")
 
         elif choice == "5":
-            print("\n--- УДАЛЕНИЕ УЧЕБНИКА ---")
-            inv_num = input("Инвентарный номер: ").strip()
+            print("\n--- УДАЛЕНИЕ ---")
+            number = input("Инвентарный номер для удаления: ").strip()
+            confirm = input(f"Точно удалить {number}? (y/n): ").lower()
+            if confirm == 'y':
+                success, message = service.delete_textbook(number)
+                print(f"\n{message}")
+            else:
+                print("Отменено.")
 
-            success, message = service.delete_textbook(inv_num)
-            print(message)
+        elif choice == "6":
+            print("\n--- ОТЧЁТ ПО КАТЕГОРИЯМ ---")
+            rows = db.report_by_category()
+            if not rows:
+                print("Нет данных для отчёта.")
+            else:
+                for category, count in rows:
+                    print(f"{category}: {count} шт.")
+
+        elif choice == "7":
+            print("\n--- ОТЧЁТ ПО КОРПУСАМ ---")
+            rows = db.report_by_building()
+            if not rows:
+                print("Нет данных для отчёта.")
+            else:
+                for building, count in rows:
+                    print(f"Корпус {building}: {count} шт.")
 
         elif choice == "0":
             print("Завершение работы. До свидания!")
             if db.connection:
                 db.connection.close()
             break
-
         else:
-            print("Неверный пункт меню.")
-
+            print("ОШИБКА: Неверный ввод.")
 
 if __name__ == "__main__":
     main()
