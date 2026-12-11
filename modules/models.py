@@ -1,12 +1,28 @@
+
 class Textbook:
     """Класс предметной сущности — учебник."""
-    def __init__(self, title: str, number: str, category: str, date_received: str, building: str, id: int = None):
+
+    def __init__(
+        self,
+        title: str,
+        inv_num: str,
+        category: str,
+        date: str,
+        location: str,
+        id: int = None
+    ):
         self.id = id
         self.title = title
-        self.number = number
+        self.inv_num = inv_num
         self.category = category
-        self.date_received = date_received
-        self.building = building
+        self.date = date
+        self.location = location
 
     def __str__(self):
-        return f"[{self.id}] {self.title} | Номер: {self.number} | Категория: {self.category} | Дата: {self.date_received} | Корпус: {self.building}"
+        return (
+            f"[{self.id}] {self.title} | "
+            f"Номер: {self.inv_num} | "
+            f"Категория: {self.category} | "
+            f"Дата: {self.date} | "
+            f"Место: {self.location}"
+        )
