@@ -13,7 +13,7 @@ class LibraryService:
 
         book = Textbook(title, inv_num, category, date, location)
 
-        if self.db.add_textbook(book):
+        if self.db.add_textbook(title, inv_num, category, date, location):
             return True, "Учебник успешно добавлен!"
 
         return False, "Не удалось добавить учебник (возможно, такой номер уже существует)."

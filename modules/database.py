@@ -23,6 +23,9 @@ class DatabaseManager:
             return False
 
     def execute_query(self, query, params=None):
+        if not self.connection:
+            print("Нет подключения к БД.")
+            return None
         try:
             with self.connection.cursor() as cursor:
                 cursor.execute(query, params)
@@ -30,17 +33,44 @@ class DatabaseManager:
                 return cursor
         except Exception as e:
             print(f"Ошибка SQL запроса: {e}")
+            self.connection.rollback()
             return None
 
     def add_textbook(self, title, inv_num, category, arrival_date, location):
         query = """
-            INSERT INTO textbooks (title, inventory_number, category, arrival_date, location) 
-            VALUES (%s, %s, %s, %s, %s)
+            INSERT INTO books (title, number, category, date_received, building, location) 
+            VALUES (%s, %s, %s, %s, %s, %s)
         """
-        self.execute_query(query, (title, inv_num, category, arrival_date, location))
+        return self.execute_query(query, (title, inv_num, category, arrival_date, location, location))
 
     def get_all_textbooks(self):
-        cursor = self.execute_query("SELECT id, title, inventory_number, category, arrival_date, location FROM textbooks")
-        if cursor:
-            return cursor.fetchall()
-        return []
+        try:
+            with self.connection.cursor() as cursor:
+                cursor.execute("SELECT id, title, number, category, date_received, building, location FROM books")
+                return cursor.fetchall()
+        except Exception as e:
+            print(f"Ошибка при получении списка: {e}")
+            return []
+
+    def delete_textbook(self, inv_num):
+        try:
+            with self.connection.cursor() as cursor:
+                cursor.execute("DELETE FROM books WHERE number = %s", (inv_num,))
+                self.connection.commit()
+                return cursor.rowcount > 0
+        except Exception as e:
+            print(f"Ошибка при удалении: {e}")
+            self.connection.rollback()
+            return False
+
+    def update_textbook_location(self, inv_num, new_location):
+        try:
+            with self.connection.cursor() as cursor:
+                cursor.execute("UPDATE books SET location = %s, building = %s WHERE number = %s",
+                               (new_location, new_location, inv_num))
+                self.connection.commit()
+                return cursor.rowcount > 0
+        except Exception as e:
+            print(f"Ошибка при обновлении: {e}")
+            self.connection.rollback()
+            return False
